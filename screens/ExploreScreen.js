@@ -12,45 +12,8 @@ import {
     fetchCurrentWeatherForLocations,
     describeWeatherCode,
 } from "../services/weatherApi";
+import { destinations, getWeatherParams } from "../data/destinations";
 
-const destinations = [
-    {
-        id: "1",
-        name: "Algonquin Provincial Park",
-        province: "Ontario, Canada",
-        description: "Beautiful forests, lakes and wildlife.",
-        latitude: 45.8372,
-        longitude: -78.3791,
-        category: "Forest",
-    },
-    {
-        id: "2",
-        name: "Banff National Park",
-        province: "Alberta, Canada",
-        description: "Stunning mountains and turquoise lakes.",
-        latitude: 51.4968,
-        longitude: -115.9281,
-        category: "Mountain",
-    },
-    {
-        id: "3",
-        name: "Bruce Peninsula National Park",
-        province: "Ontario, Canada",
-        description: "Clear water and beautiful hiking trails.",
-        latitude: 45.2245,
-        longitude: -81.5269,
-        category: "Water",
-    },
-    {
-        id: "4",
-        name: "Jasper National Park",
-        province: "Alberta, Canada",
-        description: "Explore wilderness and mountain scenery.",
-        latitude: 52.8734,
-        longitude: -117.9543,
-        category: "Mountain",
-    },
-];
 
 export default function ExploreScreen({ navigation }) {
     const [search, setSearch] = useState("");
@@ -146,12 +109,10 @@ export default function ExploreScreen({ navigation }) {
                             key={destination.id}
                             style={styles.destination}
                             onPress={() =>
-                                navigation.navigate("Weather", {
-                                    locationName: destination.name,
-                                    province: destination.province,
-                                    latitude: destination.latitude,
-                                    longitude: destination.longitude,
-                                })
+                                navigation.navigate(
+                                    "Weather",
+                                    getWeatherParams(destination)
+                                )
                             }
                         >
                             <View style={styles.destinationInfo}>

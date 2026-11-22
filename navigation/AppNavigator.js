@@ -1,4 +1,4 @@
-import React from "react";
+import { MaterialIcons } from "@react-native-vector-icons/material-icons";
 import { NavigationContainer } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
@@ -15,14 +15,24 @@ const Tab = createBottomTabNavigator();
 function MainTabs() {
   return (
     <Tab.Navigator
-      screenOptions={{
+      screenOptions={({ route }) => ({
         headerStyle: {
           backgroundColor: "#285943",
         },
         headerTintColor: "#FFFFFF",
         tabBarActiveTintColor: "#285943",
         tabBarInactiveTintColor: "#888888",
-      }}
+        tabBarIcon: ({ focused, color, size }) => {
+          let iconName;
+          
+          if (route.name === "Home") { iconName = "home"; }
+          if (route.name === "Explore") { iconName = "explore"; }
+          if (route.name === "Packing") { iconName = "luggage"; }
+          if (route.name === "My Trips") { iconName = "drive-eta"; }
+          
+          return (<MaterialIcons name={iconName} color={color} size={size} />);
+        }
+      })}
     >
       <Tab.Screen name="Home" component={HomeScreen} />
       <Tab.Screen name="Explore" component={ExploreScreen} />

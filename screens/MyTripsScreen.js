@@ -2,33 +2,13 @@ import { useState } from "react";
 import { View, Text, StyleSheet, ScrollView, Pressable, Alert } from "react-native";
 
 import Header from "../components/Header";
+import TripCard from "../components/TripCard";
+import { getWeatherParams } from "../data/destinations";
+import { getTripsWithDestinations } from "../data/trips";
 
-const trips = [
-    {
-        id: "1",
-        title: "Weekend in Algonquin",
-        location: "Algonquin Provincial Park, Ontario",
-        dates: "June 12 – June 14, 2027",
-        status: "Upcoming",
-    },
-    {
-        id: "2",
-        title: "Mountain Adventure",
-        location: "Banff National Park, Alberta",
-        dates: "July 20 – July 25, 2027",
-        status: "Upcoming",
-    },
-    {
-        id: "3",
-        title: "Summer Camping",
-        location: "Bruce Peninsula, Ontario",
-        dates: "August 5 – August 8, 2026",
-        status: "Past",
-    },
-];
-
-export default function MyTripsScreen() {
+export default function MyTripsScreen({ navigation }) {
     const [selectedTab, setSelectedTab] = useState("Upcoming");
+    const trips = getTripsWithDestinations();
 
     const filteredTrips = trips.filter(
         (trip) => trip.status === selectedTab
@@ -97,25 +77,19 @@ export default function MyTripsScreen() {
 
             {filteredTrips.length > 0 ? (
                 filteredTrips.map((trip) => (
-                    <View key={trip.id} style={styles.trip}>
-                        <View style={styles.tripDetails}>
-                            <Text style={styles.tripTitle}>
-                                {trip.title}
-                            </Text>
-
-                            <Text style={styles.tripInfo}>
-                                {trip.location}
-                            </Text>
-
-                            <Text style={styles.tripInfo}>
-                                {trip.dates}
-                            </Text>
-
-                            <Text style={styles.status}>
-                                Status: {trip.status}
-                            </Text>
-                        </View>
-                    </View>
+                    <TripCard
+                        key={trip.id}
+                        trip={trip}
+                        onPress={
+                            trip.status === "Upcoming"
+                                ? () =>
+                                      navigation.navigate(
+                                          "Weather",
+                                          getWeatherParams(trip.destination)
+                                      )
+                                : undefined
+                        }
+                    />
                 ))
             ) : (
                 <Text style={styles.emptyText}>
@@ -178,30 +152,6 @@ const styles = StyleSheet.create({
         color: "#666666",
         marginTop: 5,
         marginBottom: 10,
-    },
-    trip: {
-        paddingVertical: 15,
-        borderBottomWidth: 1,
-        borderBottomColor: "#D5DAD2",
-    },
-    tripDetails: {
-        flex: 1,
-    },
-    tripTitle: {
-        fontSize: 16,
-        fontWeight: "bold",
-        color: "#285943",
-        marginBottom: 7,
-    },
-    tripInfo: {
-        fontSize: 13,
-        color: "#555555",
-        marginBottom: 5,
-    },
-    status: {
-        fontSize: 13,
-        color: "#285943",
-        marginTop: 3,
     },
     emptyText: {
         fontSize: 14,

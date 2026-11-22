@@ -1,10 +1,21 @@
-import { View, Text, StyleSheet, ScrollView, Pressable } from "react-native";
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from "react-native";
 
 import Header from "../components/Header";
 import LocationCard from "../components/LocationCard";
 import TripCard from "../components/TripCard";
+import { featuredDestinations, getWeatherParams } from "../data/destinations";
+import { getTripsWithDestinations } from "../data/trips";
+
+const UPCOMING_TRIPS_SHOWN = 2;
 
 export default function HomeScreen({ navigation }) {
+    const upcomingTrips = getTripsWithDestinations()
+        .filter((trip) => trip.status === "Upcoming")
+        .slice(0, UPCOMING_TRIPS_SHOWN);
+
+    const openWeather = (destination) => {
+        navigation.navigate("Weather", getWeatherParams(destination));
+    };
     return (
         <ScrollView style={styles.container}>
             <View style={styles.content}>
@@ -18,62 +29,50 @@ export default function HomeScreen({ navigation }) {
                     Find camping locations and prepare for your next trip.
                 </Text>
 
-                <Pressable
+                <TouchableOpacity activeOpacity={0.6}
                     onPress={() => navigation.navigate("Explore")}
                     style={styles.button}
                 >
                     <Text style={styles.buttonText}>Explore Locations</Text>
-                </Pressable>
+                </TouchableOpacity>
 
                 <View style={styles.sectionHeader}>
                     <Text style={styles.sectionTitle}>Featured Locations</Text>
-                    <Pressable onPress={() => navigation.navigate("Explore")}>
+                    <TouchableOpacity onPress={() => navigation.navigate("Explore")}>
                         <Text style={styles.seeAll}>See all</Text>
-                    </Pressable>
+                    </TouchableOpacity>
                 </View>
 
                 <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-                    <LocationCard
-                        name="Algonquin Park"
-                        province="Ontario, Canada"
-                        description="Beautiful forests and lakes."
-                        onPress={() =>
-                            navigation.navigate("Weather", {
-                                locationName: "Algonquin Provincial Park",
-                            })
-                        }
-                    />
-
-                    <LocationCard
-                        name="Banff National Park"
-                        province="Alberta, Canada"
-                        description="Enjoy mountain views."
-                        onPress={() =>
-                            navigation.navigate("Weather", {
-                                locationName: "Banff National Park",
-                            })
-                        }
-                    />
+                    {featuredDestinations.map((destination) => (
+                        <LocationCard
+                            key={destination.id}
+                            destination={destination}
+                            onPress={() => openWeather(destination)}
+                        />
+                    ))}
                 </ScrollView>
 
                 <View style={styles.sectionHeader}>
                     <Text style={styles.sectionTitle}>Upcoming Trips</Text>
-                    <Pressable onPress={() => navigation.navigate("My Trips")}>
+                    <TouchableOpacity onPress={() => navigation.navigate("My Trips")}>
                         <Text style={styles.seeAll}>See all</Text>
-                    </Pressable>
+                    </TouchableOpacity>
                 </View>
 
-                <TripCard
-                    title="Weekend Camping"
-                    location="Algonquin Park"
-                    date="Plan your next trip"
-                />
-
-                <TripCard
-                    title="Mountain Adventure"
-                    location="Banff National Park"
-                    date="Start planning"
-                />
+                {upcomingTrips.length > 0 ? (
+                    upcomingTrips.map((trip) => (
+                        <TripCard
+                            key={trip.id}
+                            trip={trip}
+                            onPress={() => openWeather(trip.destination)}
+                        />
+                    ))
+                ) : (
+                    <Text style={styles.emptyText}>
+                        No upcoming trips yet. Plan one from the My Trips tab.
+                    </Text>
+                )}
 
                 <Text style={styles.bottomText}>
                     🌿 Enjoy your next adventure with CampMate!
@@ -129,6 +128,11 @@ const styles = StyleSheet.create({
     seeAll: {
         color: "#285943",
         fontSize: 13,
+    },
+    emptyText: {
+        fontSize: 14,
+        color: "#666666",
+        marginBottom: 10,
     },
     bottomText: {
         textAlign: "center",
