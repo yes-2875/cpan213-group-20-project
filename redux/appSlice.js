@@ -1,11 +1,13 @@
 import { createSlice } from "@reduxjs/toolkit";
+import { destinations } from "../data/destinations";
+import { trips } from "../data/trips";
 
 const initialState = {
-    destinations: [],
+    destinations: destinations,
     favouriteLocations: [],
     selectedLocation: null,
     weather: null,
-    trips: [],
+    trips: trips,
     packingItems: [],
 };
 
