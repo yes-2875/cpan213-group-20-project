@@ -1,14 +1,25 @@
 import { useState } from "react";
+import { useSelector } from "react-redux";
 import { View, Text, StyleSheet, ScrollView, Pressable, Alert } from "react-native";
 
 import Header from "../components/Header";
 import TripCard from "../components/TripCard";
 import { getWeatherParams } from "../data/destinations";
-import { getTripsWithDestinations } from "../data/trips";
+import { getTripStatus } from "../data/trips";
 
 export default function MyTripsScreen({ navigation }) {
     const [selectedTab, setSelectedTab] = useState("Upcoming");
-    const trips = getTripsWithDestinations();
+
+    const savedTrips = useSelector((state) => state.app.trips);
+    const destinations = useSelector((state) => state.app.destinations);
+
+    const trips = savedTrips.map((trip) => ({
+        ...trip,
+        destination: destinations.find(
+            (destination) => destination.id === trip.destinationId
+        ),
+        status: getTripStatus(trip),
+    }));
 
     const filteredTrips = trips.filter(
         (trip) => trip.status === selectedTab
@@ -83,10 +94,10 @@ export default function MyTripsScreen({ navigation }) {
                         onPress={
                             trip.status === "Upcoming"
                                 ? () =>
-                                      navigation.navigate(
-                                          "Weather",
-                                          getWeatherParams(trip.destination)
-                                      )
+                                    navigation.navigate(
+                                        "Weather",
+                                        getWeatherParams(trip.destination)
+                                    )
                                 : undefined
                         }
                     />
