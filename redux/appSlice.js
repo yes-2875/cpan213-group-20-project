@@ -4,7 +4,6 @@ import { trips } from "../data/trips";
 
 const initialState = {
     destinations: destinations,
-    favouriteLocations: [],
     selectedLocation: null,
     weather: null,
     trips: trips,
@@ -18,28 +17,6 @@ const appSlice = createSlice({
         // Destinations
         setDestinations: (state, action) => {
             state.destinations = action.payload;
-        },
-
-        // Favourite locations
-        setFavouriteLocations: (state, action) => {
-            state.favouriteLocations = action.payload;
-        },
-
-        toggleFavouriteLocation: (state, action) => {
-            const location = action.payload;
-
-            const exists = state.favouriteLocations.some(
-                (item) => item.id === location.id
-            );
-
-            if (exists) {
-                state.favouriteLocations =
-                    state.favouriteLocations.filter(
-                        (item) => item.id !== location.id
-                    );
-            } else {
-                state.favouriteLocations.push(location);
-            }
         },
 
         // Selected location and weather
@@ -105,8 +82,6 @@ const appSlice = createSlice({
 
 export const {
     setDestinations,
-    setFavouriteLocations,
-    toggleFavouriteLocation,
     setSelectedLocation,
     setWeather,
     setTrips,
