@@ -2,6 +2,12 @@ import { MaterialIcons } from "@react-native-vector-icons/material-icons";
 import { NavigationContainer } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
+import { useEffect } from "react";
+import { useDispatch } from "react-redux";
+
+import { fetchDestinations } from "../redux/slices/destinationsSlice";
+import { fetchTrips } from "../redux/slices/tripsSlice";
+import { fetchPackingItems } from "../redux/slices/packingSlice";
 
 import HomeScreen from "../screens/HomeScreen";
 import ExploreScreen from "../screens/ExploreScreen";
@@ -43,6 +49,15 @@ function MainTabs() {
 }
 
 export default function AppNavigator() {
+  const dispatch = useDispatch();
+
+  // Load the Firestore data every screen relies on once, when the app starts.
+  useEffect(() => {
+    dispatch(fetchDestinations());
+    dispatch(fetchTrips());
+    dispatch(fetchPackingItems());
+  }, [dispatch]);
+
   return (
     <NavigationContainer>
       <Stack.Navigator>
