@@ -7,7 +7,7 @@ const CATEGORY_ICONS = {
 };
 
 // Horizontal card for a featured destination (Home screen).
-// Expects a destination object from data/destinations.js.
+// Expects a destination object from the Redux destinations state.
 export default function LocationCard({ destination, onPress }) {
     const icon = CATEGORY_ICONS[destination.category] || "🏕️";
 

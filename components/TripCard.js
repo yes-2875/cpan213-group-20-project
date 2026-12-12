@@ -1,19 +1,21 @@
-import { View, Text, StyleSheet, TouchableOpacity, TouchableHighlight } from "react-native";
+import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator } from "react-native";
 
-import { formatTripDates } from "../data/trips";
+import { formatTripDates } from "../utils/tripUtils";
 
 // Card for one camping trip (Home and My Trips screens).
-// Expects a trip from getTripsWithDestinations(), i.e. with
-// `destination` and `status` attached. If onPress is given, the card
-// becomes pressable and shows a "Check weather" link.
-export default function TripCard({ trip, onPress }) {
+// Expects a trip from selectTripsWithDestinations(), i.e. with
+// `destination` and `status` attached.
+//   onPress   -> card becomes pressable and shows a "Check weather" link
+//   onDelete  -> shows a "Delete" button
+//   isPending -> the trip is being saved/deleted; disables the card
+export default function TripCard({ trip, onPress, onDelete, isPending = false }) {
     const destination = trip.destination;
     const isUpcoming = trip.status === "Upcoming";
-    const canPress = Boolean(onPress && destination);
+    const canPress = Boolean(onPress && destination) && !isPending;
 
     return (
         <TouchableOpacity
-            style={styles.card}
+            style={[styles.card, isPending && styles.cardPending]}
             activeOpacity={canPress ? 0.8 : 1}
             onPress={canPress ? onPress : undefined}
             disabled={!canPress}
@@ -45,7 +47,22 @@ export default function TripCard({ trip, onPress }) {
                 </Text>
                 <Text style={styles.date}>{formatTripDates(trip)}</Text>
 
-                {canPress ? <Text style={styles.link}>Check weather →</Text> : null}
+                <View style={styles.actionsRow}>
+                    {canPress ? <Text style={styles.link}>Check weather →</Text> : <View />}
+
+                    {isPending ? (
+                        <ActivityIndicator size="small" color="#285943" />
+                    ) : onDelete ? (
+                        <TouchableOpacity
+                            onPress={onDelete}
+                            hitSlop={8}
+                            accessibilityRole="button"
+                            accessibilityLabel={`Delete ${trip.title}`}
+                        >
+                            <Text style={styles.deleteText}>Delete</Text>
+                        </TouchableOpacity>
+                    ) : null}
+                </View>
             </View>
         </TouchableOpacity>
     );
@@ -61,8 +78,19 @@ const styles = StyleSheet.create({
         marginBottom: 12,
         elevation: 2,
     },
-    cardPressed: {
-        opacity: 0.85,
+    cardPending: {
+        opacity: 0.6,
+    },
+    actionsRow: {
+        flexDirection: "row",
+        justifyContent: "space-between",
+        alignItems: "center",
+    },
+    deleteText: {
+        color: "#A33A2C",
+        fontSize: 13,
+        fontWeight: "bold",
+        marginTop: 6,
     },
     iconContainer: {
         width: 50,
