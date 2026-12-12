@@ -1,63 +1,205 @@
 import { useState } from "react";
-import { View, Text, StyleSheet, TextInput, ScrollView, Pressable, Alert } from "react-native";
+import { useDispatch, useSelector } from "react-redux";
+import {
+    View,
+    Text,
+    StyleSheet,
+    TextInput,
+    ScrollView,
+    Pressable,
+    Alert,
+    ActivityIndicator,
+    RefreshControl,
+} from "react-native";
 
 import Header from "../components/Header";
+import StatusMessage from "../components/StatusMessage";
+import {
+    fetchPackingItems,
+    addPackingItem,
+    togglePackingItem,
+    deletePackingItem,
+} from "../redux/slices/packingSlice";
+import { selectPackingItems, selectPackingItemsByCategory } from "../redux/selectors";
+import {
+    PACKING_CATEGORIES,
+    MAX_ITEM_NAME_LENGTH,
+    validatePackingItem,
+} from "../utils/packingUtils";
 
-const initialItems = [
-    { id: "1", name: "Tent", category: "Essentials", packed: true },
-    { id: "2", name: "Sleeping bag", category: "Essentials", packed: false },
-    { id: "3", name: "Flashlight", category: "Essentials", packed: false },
-    { id: "4", name: "Hiking boots", category: "Clothing", packed: true },
-    { id: "5", name: "Warm jacket", category: "Clothing", packed: false },
-    { id: "6", name: "Water bottle", category: "Food & Drinks", packed: false },
-    { id: "7", name: "Snacks", category: "Food & Drinks", packed: false },
-];
-
-const categories = ["Essentials", "Clothing", "Food & Drinks"];
+// Shows a failed Firestore operation to the user. Thunks reject with a
+// readable string; a "ConditionError" means the action was skipped on
+// purpose (e.g. a second tap while the item is still saving).
+function showError(title, error) {
+    if (error?.name === "ConditionError") {
+        return;
+    }
+    Alert.alert(title, typeof error === "string" ? error : "Please try again.");
+}
 
 export default function PackingScreen() {
-    const [items, setItems] = useState(initialItems);
+    const dispatch = useDispatch();
+
+    const items = useSelector(selectPackingItems);
+    const itemsByCategory = useSelector(selectPackingItemsByCategory);
+    const status = useSelector((state) => state.packing.status);
+    const loadError = useSelector((state) => state.packing.error);
+    const isAdding = useSelector((state) => state.packing.isAdding);
+    const pendingIds = useSelector((state) => state.packing.pendingIds);
+
+    // Form input stays as local state; the checklist itself lives in Redux.
     const [newItem, setNewItem] = useState("");
-    const [selectedCategory, setSelectedCategory] = useState("Essentials");
+    const [selectedCategory, setSelectedCategory] = useState(PACKING_CATEGORIES[0]);
+    const [isRefreshing, setIsRefreshing] = useState(false);
 
-    const toggleItem = (id) => {
-        setItems((currentItems) =>
-            currentItems.map((item) =>
-                item.id === id
-                    ? { ...item, packed: !item.packed }
-                    : item
-            )
-        );
-    };
+    const packedCount = items.filter((item) => item.packed).length;
 
-    const addItem = () => {
-        if (newItem.trim() === "") {
-            Alert.alert("Missing item", "Please enter an item name.");
+    const addItem = async () => {
+        if (isAdding || status !== "succeeded") {
             return;
         }
 
-        const item = {
-            id: Date.now().toString(),
-            name: newItem.trim(),
-            category: selectedCategory,
-            packed: false,
-        };
+        const validationError = validatePackingItem(newItem, selectedCategory, items);
 
-        setItems((currentItems) => [...currentItems, item]);
-        setNewItem("");
+        if (validationError) {
+            Alert.alert("Can't add item", validationError);
+            return;
+        }
+
+        try {
+            await dispatch(
+                addPackingItem({ name: newItem, category: selectedCategory })
+            ).unwrap();
+            setNewItem("");
+        } catch (error) {
+            showError("Couldn't add item", error);
+        }
     };
 
-    const deleteItem = (id) => {
-        setItems((currentItems) =>
-            currentItems.filter((item) => item.id !== id)
+    const toggleItem = async (id) => {
+        try {
+            await dispatch(togglePackingItem(id)).unwrap();
+        } catch (error) {
+            showError("Couldn't update item", error);
+        }
+    };
+
+    const deleteItem = (item) => {
+        Alert.alert("Delete item?", `Remove "${item.name}" from your checklist?`, [
+            { text: "Cancel", style: "cancel" },
+            {
+                text: "Delete",
+                style: "destructive",
+                onPress: async () => {
+                    try {
+                        await dispatch(deletePackingItem(item.id)).unwrap();
+                    } catch (error) {
+                        showError("Couldn't delete item", error);
+                    }
+                },
+            },
+        ]);
+    };
+
+    const handleRefresh = async () => {
+        setIsRefreshing(true);
+        await dispatch(fetchPackingItems());
+        setIsRefreshing(false);
+    };
+
+    function renderChecklist() {
+        if ((status === "idle" || status === "loading") && !isRefreshing) {
+            return <StatusMessage type="loading" message="Loading your checklist..." />;
+        }
+        if (status === "failed") {
+            return (
+                <StatusMessage type="error" message={loadError} onRetry={() => dispatch(fetchPackingItems())} />
+            );
+        }
+
+        return (
+            <>
+                <Text style={styles.progressText}>
+                    {packedCount} of {items.length} items packed
+                </Text>
+
+                {PACKING_CATEGORIES.map((category) => {
+                    const categoryItems = itemsByCategory[category] || [];
+
+                    return (
+                        <View key={category} style={styles.categorySection}>
+                            <Text style={styles.sectionTitle}>{category}</Text>
+
+                            {categoryItems.length > 0 ? (
+                                categoryItems.map((item) => {
+                                    const isPending = pendingIds.includes(item.id);
+
+                                    return (
+                                        <View
+                                            key={item.id}
+                                            style={[
+                                                styles.itemRow,
+                                                isPending && styles.itemRowPending,
+                                            ]}
+                                        >
+                                            <Pressable
+                                                style={styles.itemMain}
+                                                onPress={() => toggleItem(item.id)}
+                                                disabled={isPending}
+                                                accessibilityRole="checkbox"
+                                                accessibilityState={{ checked: item.packed }}
+                                            >
+                                                <Text style={styles.checkbox}>
+                                                    {item.packed ? "☑" : "☐"}
+                                                </Text>
+
+                                                <Text
+                                                    style={[
+                                                        styles.itemName,
+                                                        item.packed && styles.packedItem,
+                                                    ]}
+                                                >
+                                                    {item.name}
+                                                </Text>
+                                            </Pressable>
+
+                                            {isPending ? (
+                                                <ActivityIndicator size="small" color="#285943" />
+                                            ) : (
+                                                <Pressable
+                                                    onPress={() => deleteItem(item)}
+                                                    accessibilityRole="button"
+                                                    accessibilityLabel={`Delete ${item.name}`}
+                                                >
+                                                    <Text style={styles.deleteText}>Delete</Text>
+                                                </Pressable>
+                                            )}
+                                        </View>
+                                    );
+                                })
+                            ) : (
+                                <Text style={styles.emptyText}>No items yet.</Text>
+                            )}
+                        </View>
+                    );
+                })}
+            </>
         );
-    };
+    }
 
     return (
         <ScrollView
             style={styles.container}
             contentContainerStyle={styles.content}
             keyboardShouldPersistTaps="handled"
+            refreshControl={
+                <RefreshControl
+                    refreshing={isRefreshing}
+                    onRefresh={handleRefresh}
+                    colors={["#285943"]}
+                    tintColor="#285943"
+                />
+            }
         >
             <Header
                 title="Packing Checklist"
@@ -71,15 +213,24 @@ export default function PackingScreen() {
                 placeholder="Enter item name..."
                 value={newItem}
                 onChangeText={setNewItem}
+                maxLength={MAX_ITEM_NAME_LENGTH}
+                returnKeyType="done"
+                onSubmitEditing={addItem}
+                editable={!isAdding}
             />
+            <Text style={styles.inputHint}>
+                {newItem.length}/{MAX_ITEM_NAME_LENGTH}
+            </Text>
 
             <Text style={styles.categoryLabel}>Category:</Text>
 
             <View style={styles.categorySelector}>
-                {categories.map((category) => (
+                {PACKING_CATEGORIES.map((category) => (
                     <Pressable
                         key={category}
                         onPress={() => setSelectedCategory(category)}
+                        accessibilityRole="radio"
+                        accessibilityState={{ selected: selectedCategory === category }}
                     >
                         <Text
                             style={[
@@ -94,61 +245,22 @@ export default function PackingScreen() {
                 ))}
             </View>
 
-            <Pressable style={styles.addButton} onPress={addItem}>
-                <Text style={styles.addButtonText}>+ Add item</Text>
+            <Pressable
+                style={[
+                    styles.addButton,
+                    (isAdding || status !== "succeeded") && styles.addButtonDisabled,
+                ]}
+                onPress={addItem}
+                disabled={isAdding || status !== "succeeded"}
+            >
+                <Text style={styles.addButtonText}>
+                    {isAdding ? "Adding..." : "+ Add item"}
+                </Text>
             </Pressable>
 
             <View style={styles.divider} />
 
-            {categories.map((category) => {
-                const categoryItems = items.filter(
-                    (item) => item.category === category
-                );
-
-                return (
-                    <View key={category} style={styles.categorySection}>
-                        <Text style={styles.sectionTitle}>
-                            {category}
-                        </Text>
-
-                        {categoryItems.length > 0 ? (
-                            categoryItems.map((item) => (
-                                <View key={item.id} style={styles.itemRow}>
-                                    <Pressable
-                                        style={styles.itemMain}
-                                        onPress={() => toggleItem(item.id)}
-                                    >
-                                        <Text style={styles.checkbox}>
-                                            {item.packed ? "☑" : "☐"}
-                                        </Text>
-
-                                        <Text
-                                            style={[
-                                                styles.itemName,
-                                                item.packed && styles.packedItem,
-                                            ]}
-                                        >
-                                            {item.name}
-                                        </Text>
-                                    </Pressable>
-
-                                    <Pressable
-                                        onPress={() => deleteItem(item.id)}
-                                    >
-                                        <Text style={styles.deleteText}>
-                                            Delete
-                                        </Text>
-                                    </Pressable>
-                                </View>
-                            ))
-                        ) : (
-                            <Text style={styles.emptyText}>
-                                No items yet.
-                            </Text>
-                        )}
-                    </View>
-                );
-            })}
+            {renderChecklist()}
         </ScrollView>
     );
 }
@@ -205,9 +317,27 @@ const styles = StyleSheet.create({
         alignSelf: "flex-start",
         marginTop: 15,
     },
+    addButtonDisabled: {
+        opacity: 0.6,
+    },
     addButtonText: {
         color: "#FFFFFF",
         fontSize: 14,
+    },
+    inputHint: {
+        fontSize: 12,
+        color: "#777777",
+        marginTop: 4,
+        textAlign: "right",
+    },
+    progressText: {
+        fontSize: 14,
+        color: "#285943",
+        fontWeight: "bold",
+        marginBottom: 15,
+    },
+    itemRowPending: {
+        opacity: 0.5,
     },
     divider: {
         borderBottomWidth: 1,
