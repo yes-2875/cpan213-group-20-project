@@ -1,29 +1,82 @@
 import { useState } from "react";
-import { useSelector } from "react-redux";
-import { View, Text, StyleSheet, ScrollView, Pressable, Alert } from "react-native";
+import { useDispatch, useSelector } from "react-redux";
+import {
+    View,
+    Text,
+    StyleSheet,
+    ScrollView,
+    Pressable,
+    Alert,
+    RefreshControl,
+} from "react-native";
 
 import Header from "../components/Header";
 import TripCard from "../components/TripCard";
-import { getWeatherParams } from "../data/destinations";
-import { getTripStatus } from "../data/trips";
+import StatusMessage from "../components/StatusMessage";
+import { fetchDestinations } from "../redux/slices/destinationsSlice";
+import { fetchTrips, deleteTrip } from "../redux/slices/tripsSlice";
+import { selectTripsWithDestinations } from "../redux/selectors";
+import { getWeatherParams } from "../utils/destinationUtils";
 
 export default function MyTripsScreen({ navigation }) {
+    const dispatch = useDispatch();
     const [selectedTab, setSelectedTab] = useState("Upcoming");
+    const [isRefreshing, setIsRefreshing] = useState(false);
 
-    const savedTrips = useSelector((state) => state.app.trips);
-    const destinations = useSelector((state) => state.app.destinations);
+    const trips = useSelector(selectTripsWithDestinations);
+    const tripsStatus = useSelector((state) => state.trips.status);
+    const tripsError = useSelector((state) => state.trips.error);
+    const pendingIds = useSelector((state) => state.trips.pendingIds);
+    const destinationsStatus = useSelector((state) => state.destinations.status);
+    const destinationsError = useSelector((state) => state.destinations.error);
 
-    const trips = savedTrips.map((trip) => ({
-        ...trip,
-        destination: destinations.find(
-            (destination) => destination.id === trip.destinationId
-        ),
-        status: getTripStatus(trip),
-    }));
-
-    const filteredTrips = trips.filter(
-        (trip) => trip.status === selectedTab
+    const isLoading = [tripsStatus, destinationsStatus].some(
+        (status) => status === "idle" || status === "loading"
     );
+    const loadError =
+        tripsStatus === "failed" || destinationsStatus === "failed"
+            ? tripsError || destinationsError
+            : null;
+
+    const filteredTrips = trips.filter((trip) => trip.status === selectedTab);
+
+    // Reload trips (and destinations, if they failed) from Firestore.
+    const reloadTrips = () => {
+        if (destinationsStatus === "failed") {
+            dispatch(fetchDestinations());
+        }
+        return dispatch(fetchTrips());
+    };
+
+    const handleRefresh = async () => {
+        setIsRefreshing(true);
+        await reloadTrips();
+        setIsRefreshing(false);
+    };
+
+    const handleDeleteTrip = (trip) => {
+        Alert.alert(
+            "Delete trip?",
+            `"${trip.title}" will be removed permanently.`,
+            [
+                { text: "Cancel", style: "cancel" },
+                {
+                    text: "Delete",
+                    style: "destructive",
+                    onPress: async () => {
+                        try {
+                            await dispatch(deleteTrip(trip.id)).unwrap();
+                        } catch (error) {
+                            Alert.alert(
+                                "Couldn't delete trip",
+                                typeof error === "string" ? error : "Please try again."
+                            );
+                        }
+                    },
+                },
+            ]
+        );
+    };
 
     const handleAddTrip = () => {
         Alert.alert(
@@ -32,10 +85,50 @@ export default function MyTripsScreen({ navigation }) {
         );
     };
 
+    function renderTrips() {
+        if (isLoading && !isRefreshing) {
+            return <StatusMessage type="loading" message="Loading your trips..." />;
+        }
+        if (loadError) {
+            return <StatusMessage type="error" message={loadError} onRetry={reloadTrips} />;
+        }
+        if (filteredTrips.length === 0) {
+            return (
+                <StatusMessage type="empty" message={
+                    selectedTab === "Upcoming"
+                        ? "No upcoming trips. Your next camping adventure will appear here."
+                        : "No past trips yet."
+                } />
+            );
+        }
+
+        return filteredTrips.map((trip) => (
+            <TripCard
+                key={trip.id}
+                trip={trip}
+                isPending={pendingIds.includes(trip.id)}
+                onDelete={() => handleDeleteTrip(trip)}
+                onPress={
+                    trip.status === "Upcoming" ?
+                    () => navigation.navigate( "Weather", getWeatherParams(trip.destination))
+                    : undefined
+                }
+            />
+        ));
+    }
+
     return (
         <ScrollView
             style={styles.container}
             contentContainerStyle={styles.content}
+            refreshControl={
+                <RefreshControl
+                    refreshing={isRefreshing}
+                    onRefresh={handleRefresh}
+                    colors={["#285943"]}
+                    tintColor="#285943"
+                />
+            }
         >
             <Header
                 title="My Trips"
@@ -83,30 +176,10 @@ export default function MyTripsScreen({ navigation }) {
             </Text>
 
             <Text style={styles.tripCount}>
-                {filteredTrips.length} trips
+                {filteredTrips.length} {filteredTrips.length === 1 ? "trip" : "trips"}
             </Text>
 
-            {filteredTrips.length > 0 ? (
-                filteredTrips.map((trip) => (
-                    <TripCard
-                        key={trip.id}
-                        trip={trip}
-                        onPress={
-                            trip.status === "Upcoming"
-                                ? () =>
-                                    navigation.navigate(
-                                        "Weather",
-                                        getWeatherParams(trip.destination)
-                                    )
-                                : undefined
-                        }
-                    />
-                ))
-            ) : (
-                <Text style={styles.emptyText}>
-                    No trips yet. Your camping adventures will appear here.
-                </Text>
-            )}
+            {renderTrips()}
 
             <Pressable
                 style={styles.addButton}
@@ -163,11 +236,6 @@ const styles = StyleSheet.create({
         color: "#666666",
         marginTop: 5,
         marginBottom: 10,
-    },
-    emptyText: {
-        fontSize: 14,
-        color: "#666666",
-        marginTop: 15,
     },
     addButton: {
         backgroundColor: "#285943",
