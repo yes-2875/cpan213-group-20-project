@@ -1,9 +1,14 @@
 import { configureStore } from "@reduxjs/toolkit";
-import appReducer from "./appSlice";
+
+import destinationsReducer from "./slices/destinationsSlice";
+import tripsReducer from "./slices/tripsSlice";
+import packingReducer from "./slices/packingSlice";
 
 const store = configureStore({
     reducer: {
-        app: appReducer,
+        destinations: destinationsReducer,
+        trips: tripsReducer,
+        packing: packingReducer,
     },
 });
 
