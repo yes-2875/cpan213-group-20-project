@@ -103,7 +103,7 @@ async function requestJson(url) {
 
     try {
         data = await response.json();
-    } catch (error) {
+    } catch {
         throw new Error("The weather service sent an unexpected response.");
     }
 
