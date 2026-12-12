@@ -1,16 +1,35 @@
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from "react-native";
+import { useSelector } from "react-redux";
 
 import Header from "../components/Header";
 import LocationCard from "../components/LocationCard";
 import TripCard from "../components/TripCard";
-import { featuredDestinations, getWeatherParams } from "../data/destinations";
-import { getTripsWithDestinations } from "../data/trips";
+
+import { getWeatherParams } from "../data/destinations";
+import { getTripStatus } from "../data/trips";
 
 const UPCOMING_TRIPS_SHOWN = 2;
 
 export default function HomeScreen({ navigation }) {
-    const upcomingTrips = getTripsWithDestinations()
-        .filter((trip) => trip.status === "Upcoming")
+    const destinations = useSelector((state) => state.app.destinations);
+    const trips = useSelector((state) => state.app.trips);
+
+    const featuredDestinations = destinations.filter(
+        (destination) => destination.featured
+    );
+
+    const upcomingTrips = trips
+        .map((trip) => ({
+            ...trip,
+            destination: destinations.find(
+                (destination) => destination.id === trip.destinationId
+            ),
+            status: getTripStatus(trip),
+        }))
+        .filter(
+            (trip) => trip.status === "Upcoming" && trip.destination
+        )
+        .sort((a, b) => a.startDate.localeCompare(b.startDate))
         .slice(0, UPCOMING_TRIPS_SHOWN);
 
     const openWeather = (destination) => {
