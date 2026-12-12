@@ -1,47 +1,93 @@
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from "react-native";
-import { useSelector } from "react-redux";
+import { useDispatch, useSelector } from "react-redux";
 
 import Header from "../components/Header";
 import LocationCard from "../components/LocationCard";
 import TripCard from "../components/TripCard";
+import StatusMessage from "../components/StatusMessage";
 
-import { getWeatherParams } from "../data/destinations";
-import { getTripStatus } from "../data/trips";
+import { fetchDestinations } from "../redux/slices/destinationsSlice";
+import { fetchTrips } from "../redux/slices/tripsSlice";
+import { selectFeaturedDestinations, selectUpcomingTrips } from "../redux/selectors";
+import { getWeatherParams } from "../utils/destinationUtils";
 
 const UPCOMING_TRIPS_SHOWN = 2;
 
 export default function HomeScreen({ navigation }) {
-    const destinations = useSelector((state) => state.app.destinations);
-    const trips = useSelector((state) => state.app.trips);
+    const dispatch = useDispatch();
 
-    const featuredDestinations = destinations.filter(
-        (destination) => destination.featured
-    );
+    const featuredDestinations = useSelector(selectFeaturedDestinations);
+    const upcomingTrips = useSelector(selectUpcomingTrips);
+    const destinationsStatus = useSelector((state) => state.destinations.status);
+    const destinationsError = useSelector((state) => state.destinations.error);
+    const tripsStatus = useSelector((state) => state.trips.status);
+    const tripsError = useSelector((state) => state.trips.error);
 
-    const upcomingTrips = trips
-        .map((trip) => ({
-            ...trip,
-            destination: destinations.find(
-                (destination) => destination.id === trip.destinationId
-            ),
-            status: getTripStatus(trip),
-        }))
-        .filter(
-            (trip) => trip.status === "Upcoming" && trip.destination
-        )
-        .sort((a, b) => a.startDate.localeCompare(b.startDate))
+    // Only trips whose destination still exists can open the weather screen.
+    const tripsToShow = upcomingTrips
+        .filter((trip) => trip.destination)
         .slice(0, UPCOMING_TRIPS_SHOWN);
 
     const openWeather = (destination) => {
         navigation.navigate("Weather", getWeatherParams(destination));
     };
+
+    // Trips need destinations to show their location, so retry both.
+    const retryTrips = () => {
+        if (destinationsStatus === "failed") {
+            dispatch(fetchDestinations());
+        }
+        dispatch(fetchTrips());
+    };
+
+    const isLoading = (status) => status === "idle" || status === "loading";
+
+    function renderFeaturedDestinations() {
+        if (isLoading(destinationsStatus)) {
+            return <StatusMessage type="loading" message="Loading destinations..." />;
+        }
+        if (destinationsStatus === "failed") {
+            return (
+                <StatusMessage type="error" message={destinationsError} onRetry={() => dispatch(fetchDestinations())} />
+            );
+        }
+        if (featuredDestinations.length === 0) {
+            return <StatusMessage type="empty" message="No featured destinations right now." />;
+        }
+
+        return (
+            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                {featuredDestinations.map((destination) => (
+                    <LocationCard key={destination.id} destination={destination} onPress={() => openWeather(destination)} />
+                ))}
+            </ScrollView>
+        );
+    }
+
+    function renderUpcomingTrips() {
+        if (isLoading(tripsStatus) || isLoading(destinationsStatus)) {
+            return <StatusMessage type="loading" message="Loading your trips..." />;
+        }
+        if (tripsStatus === "failed" || destinationsStatus === "failed") {
+            return (
+                <StatusMessage type="error" message={tripsError || destinationsError} onRetry={retryTrips} />
+            );
+        }
+        if (tripsToShow.length === 0) {
+            return (
+                <StatusMessage type="empty" message="No upcoming trips yet. Plan one from the My Trips tab." />
+            );
+        }
+
+        return tripsToShow.map((trip) => (
+            <TripCard key={trip.id} trip={trip} onPress={() => openWeather(trip.destination)} />
+        ));
+    }
+
     return (
         <ScrollView style={styles.container}>
             <View style={styles.content}>
-                <Header
-                    title="Welcome to CampMate!"
-                    subtitle="Plan your next camping adventure."
-                />
+                <Header title="Welcome to CampMate!" subtitle="Plan your next camping adventure." />
 
                 <Text style={styles.welcomeTitle}>Explore Nature</Text>
                 <Text style={styles.welcomeText}>
@@ -50,8 +96,7 @@ export default function HomeScreen({ navigation }) {
 
                 <TouchableOpacity activeOpacity={0.6}
                     onPress={() => navigation.navigate("Explore")}
-                    style={styles.button}
-                >
+                    style={styles.button}>
                     <Text style={styles.buttonText}>Explore Locations</Text>
                 </TouchableOpacity>
 
@@ -62,15 +107,7 @@ export default function HomeScreen({ navigation }) {
                     </TouchableOpacity>
                 </View>
 
-                <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-                    {featuredDestinations.map((destination) => (
-                        <LocationCard
-                            key={destination.id}
-                            destination={destination}
-                            onPress={() => openWeather(destination)}
-                        />
-                    ))}
-                </ScrollView>
+                {renderFeaturedDestinations()}
 
                 <View style={styles.sectionHeader}>
                     <Text style={styles.sectionTitle}>Upcoming Trips</Text>
@@ -79,19 +116,7 @@ export default function HomeScreen({ navigation }) {
                     </TouchableOpacity>
                 </View>
 
-                {upcomingTrips.length > 0 ? (
-                    upcomingTrips.map((trip) => (
-                        <TripCard
-                            key={trip.id}
-                            trip={trip}
-                            onPress={() => openWeather(trip.destination)}
-                        />
-                    ))
-                ) : (
-                    <Text style={styles.emptyText}>
-                        No upcoming trips yet. Plan one from the My Trips tab.
-                    </Text>
-                )}
+                {renderUpcomingTrips()}
 
                 <Text style={styles.bottomText}>
                     🌿 Enjoy your next adventure with CampMate!
@@ -147,11 +172,6 @@ const styles = StyleSheet.create({
     seeAll: {
         color: "#285943",
         fontSize: 13,
-    },
-    emptyText: {
-        fontSize: 14,
-        color: "#666666",
-        marginBottom: 10,
     },
     bottomText: {
         textAlign: "center",
