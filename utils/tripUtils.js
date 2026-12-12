@@ -27,6 +27,26 @@ export function isValidDateString(value) {
     );
 }
 
+// Date -> "YYYY-MM-DD" using the LOCAL calendar day. Don't use
+// toISOString() here: it converts to UTC, which would save the next day
+// for dates picked in the evening in Toronto.
+export function toDateString(date) {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, "0");
+    const day = String(date.getDate()).padStart(2, "0");
+    return `${year}-${month}-${day}`;
+}
+
+// "2027-06-12" -> "Jun 12, 2027" (or the fallback text for an empty value).
+export function formatDisplayDate(isoDate, fallback = "Select date") {
+    if (!isValidDateString(isoDate)) {
+        return fallback;
+    }
+
+    const date = parseDate(isoDate);
+    return `${MONTHS[date.getMonth()]} ${date.getDate()}, ${date.getFullYear()}`;
+}
+
 // A trip is "Upcoming" until its last day has passed.
 export function getTripStatus(trip, today = new Date()) {
     if (!isValidDateString(trip.endDate)) {
@@ -55,33 +75,49 @@ export function formatTripDates(trip) {
     return `${startText} – ${endText}`;
 }
 
-// Checks trip data before it is saved to Firestore.
-// Returns an error message, or an empty string when the trip is valid.
-// `destinationIds` is the list of destination ids the trip may point to.
-export function validateTrip(trip, destinationIds = []) {
+// Checks every trip field and returns one message per field, e.g.
+// { title: "", destinationId: "Please choose a destination.", ... }.
+// An empty string means that field is valid. Used by the trip form to show
+// errors under each input. `destinationIds` lists the allowed destinations.
+export function getTripFieldErrors(trip, destinationIds = []) {
+    const errors = { title: "", destinationId: "", startDate: "", endDate: "" };
     const title = (trip.title || "").trim();
 
     if (!title) {
-        return "Please enter a trip title.";
-    }
-    if (title.length > MAX_TRIP_TITLE_LENGTH) {
-        return `Trip titles can be at most ${MAX_TRIP_TITLE_LENGTH} characters.`;
-    }
-    if (!trip.destinationId) {
-        return "Please choose a destination.";
-    }
-    if (destinationIds.length > 0 && !destinationIds.includes(trip.destinationId)) {
-        return "Please choose a valid destination.";
-    }
-    if (!isValidDateString(trip.startDate)) {
-        return "Please enter a valid start date (YYYY-MM-DD).";
-    }
-    if (!isValidDateString(trip.endDate)) {
-        return "Please enter a valid end date (YYYY-MM-DD).";
-    }
-    if (parseDate(trip.endDate) < parseDate(trip.startDate)) {
-        return "The end date can't be before the start date.";
+        errors.title = "Please enter a trip title.";
+    } else if (title.length > MAX_TRIP_TITLE_LENGTH) {
+        errors.title = `Trip titles can be at most ${MAX_TRIP_TITLE_LENGTH} characters.`;
     }
 
-    return "";
+    if (!trip.destinationId) {
+        errors.destinationId = "Please choose a destination.";
+    } else if (destinationIds.length > 0 && !destinationIds.includes(trip.destinationId)) {
+        errors.destinationId = "Please choose a valid destination.";
+    }
+
+    if (!isValidDateString(trip.startDate)) {
+        errors.startDate = "Please choose a start date.";
+    }
+
+    if (!isValidDateString(trip.endDate)) {
+        errors.endDate = "Please choose an end date.";
+    } else if (
+        !errors.startDate &&
+        parseDate(trip.endDate) < parseDate(trip.startDate)
+    ) {
+        errors.endDate = "The end date can't be before the start date.";
+    }
+
+    return errors;
+}
+
+export function hasTripErrors(errors) {
+    return Object.values(errors).some((message) => message !== "");
+}
+
+// Checks trip data before it is saved to Firestore (used by the thunks).
+// Returns the first error message, or an empty string when the trip is valid.
+export function validateTrip(trip, destinationIds = []) {
+    const errors = getTripFieldErrors(trip, destinationIds);
+    return Object.values(errors).find((message) => message !== "") || "";
 }
