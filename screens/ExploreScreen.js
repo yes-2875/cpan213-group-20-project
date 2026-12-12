@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import {
     View,
     Text,
@@ -12,33 +12,64 @@ import {
     fetchCurrentWeatherForLocations,
     describeWeatherCode,
 } from "../services/weatherApi";
-import { destinations, getWeatherParams } from "../data/destinations";
+import { useDispatch, useSelector } from "react-redux";
 
+import StatusMessage from "../components/StatusMessage";
+import { fetchDestinations } from "../redux/slices/destinationsSlice";
+import { selectDestinations } from "../redux/selectors";
+import { getWeatherParams } from "../utils/destinationUtils";
 
 export default function ExploreScreen({ navigation }) {
+    const dispatch = useDispatch();
+    const destinations = useSelector(selectDestinations);
+    const destinationsStatus = useSelector((state) => state.destinations.status);
+    const destinationsError = useSelector((state) => state.destinations.error);
+
     const [search, setSearch] = useState("");
     const [currentWeather, setCurrentWeather] = useState({});
     const [isWeatherLoading, setIsWeatherLoading] = useState(true);
     const [weatherError, setWeatherError] = useState("");
 
-    // Fetch the current temperature for every destination in one request.
-    const loadCurrentWeather = useCallback(async () => {
+    // Changing this number re-runs the weather effect (used by "Retry").
+    const [weatherRequestId, setWeatherRequestId] = useState(0);
+
+    // Fetch the current temperature for every destination in one request,
+    // once the destinations have arrived from Firestore.
+    useEffect(() => {
+        if (destinations.length === 0) {
+            return undefined;
+        }
+
+        let isActive = true;
+
+        fetchCurrentWeatherForLocations(destinations)
+            .then((weatherById) => {
+                if (isActive) {
+                    setCurrentWeather(weatherById);
+                    setWeatherError("");
+                }
+            })
+            .catch((error) => {
+                if (isActive) {
+                    setWeatherError(error.message);
+                }
+            })
+            .finally(() => {
+                if (isActive) {
+                    setIsWeatherLoading(false);
+                }
+            });
+
+        return () => {
+            isActive = false;
+        };
+    }, [destinations, weatherRequestId]);
+
+    const retryWeather = () => {
         setIsWeatherLoading(true);
         setWeatherError("");
-
-        try {
-            const weatherById = await fetchCurrentWeatherForLocations(destinations);
-            setCurrentWeather(weatherById);
-        } catch (error) {
-            setWeatherError(error.message);
-        } finally {
-            setIsWeatherLoading(false);
-        }
-    }, []);
-
-    useEffect(() => {
-        loadCurrentWeather();
-    }, [loadCurrentWeather]);
+        setWeatherRequestId((id) => id + 1);
+    };
 
     function renderWeatherBadge(destinationId) {
         if (isWeatherLoading) {
@@ -63,10 +94,14 @@ export default function ExploreScreen({ navigation }) {
         );
     }
 
+    const searchText = search.trim().toLowerCase();
     const filteredDestinations = destinations.filter((destination) =>
-        destination.name.toLowerCase().includes(search.toLowerCase()) ||
-        destination.province.toLowerCase().includes(search.toLowerCase())
+        (destination.name || "").toLowerCase().includes(searchText) ||
+        (destination.province || "").toLowerCase().includes(searchText)
     );
+
+    const isDestinationsLoading =
+        destinationsStatus === "idle" || destinationsStatus === "loading";
 
     return (
         <View style={styles.container}>
@@ -92,55 +127,69 @@ export default function ExploreScreen({ navigation }) {
                     Popular Destinations ({filteredDestinations.length})
                 </Text>
 
-                {weatherError ? (
-                    <View style={styles.weatherErrorBox}>
-                        <Text style={styles.weatherErrorText}>
-                            Current temperatures couldn't be loaded. {weatherError}
-                        </Text>
-                        <Pressable onPress={loadCurrentWeather}>
-                            <Text style={styles.retryText}>Retry</Text>
-                        </Pressable>
-                    </View>
-                ) : null}
-
-                {filteredDestinations.length > 0 ? (
-                    filteredDestinations.map((destination) => (
-                        <Pressable
-                            key={destination.id}
-                            style={styles.destination}
-                            onPress={() =>
-                                navigation.navigate(
-                                    "Weather",
-                                    getWeatherParams(destination)
-                                )
-                            }
-                        >
-                            <View style={styles.destinationInfo}>
-                                <View style={styles.nameRow}>
-                                    <Text style={styles.destinationName}>
-                                        {destination.name}
-                                    </Text>
-                                    {renderWeatherBadge(destination.id)}
-                                </View>
-
-                                <Text style={styles.province}>
-                                    {destination.province}
-                                </Text>
-
-                                <Text style={styles.description}>
-                                    {destination.description}
-                                </Text>
-
-                                <Text style={styles.viewDetails}>
-                                    View weather →
-                                </Text>
-                            </View>
-                        </Pressable>
-                    ))
+                {isDestinationsLoading ? (
+                    <StatusMessage type="loading" message="Loading destinations..." />
+                ) : destinationsStatus === "failed" ? (
+                    <StatusMessage
+                        type="error"
+                        message={destinationsError}
+                        onRetry={() => dispatch(fetchDestinations())}
+                    />
                 ) : (
-                    <Text style={styles.emptyText}>
-                        No destinations found. Try another search.
-                    </Text>
+                    <>
+                        {weatherError ? (
+                            <View style={styles.weatherErrorBox}>
+                                <Text style={styles.weatherErrorText}>
+                                    {`Current temperatures couldn't be loaded. ${weatherError}`}
+                                </Text>
+                                <Pressable onPress={retryWeather}>
+                                    <Text style={styles.retryText}>Retry</Text>
+                                </Pressable>
+                            </View>
+                        ) : null}
+
+                        {filteredDestinations.length > 0 ? (
+                            filteredDestinations.map((destination) => (
+                                <Pressable
+                                    key={destination.id}
+                                    style={styles.destination}
+                                    onPress={() =>
+                                        navigation.navigate(
+                                            "Weather",
+                                            getWeatherParams(destination)
+                                        )
+                                    }
+                                >
+                                    <View style={styles.destinationInfo}>
+                                        <View style={styles.nameRow}>
+                                            <Text style={styles.destinationName}>
+                                                {destination.name}
+                                            </Text>
+                                            {renderWeatherBadge(destination.id)}
+                                        </View>
+
+                                        <Text style={styles.province}>
+                                            {destination.province}
+                                        </Text>
+
+                                        <Text style={styles.description}>
+                                            {destination.description}
+                                        </Text>
+
+                                        <Text style={styles.viewDetails}>
+                                            View weather →
+                                        </Text>
+                                    </View>
+                                </Pressable>
+                            ))
+                        ) : (
+                            <Text style={styles.emptyText}>
+                                {destinations.length === 0
+                                    ? "No destinations are available right now."
+                                    : "No destinations found. Try another search."}
+                            </Text>
+                        )}
+                    </>
                 )}
             </ScrollView>
         </View>
