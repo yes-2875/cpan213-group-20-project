@@ -22,6 +22,7 @@ export default function HomeScreen({ navigation }) {
     const destinationsError = useSelector((state) => state.destinations.error);
     const tripsStatus = useSelector((state) => state.trips.status);
     const tripsError = useSelector((state) => state.trips.error);
+    const pendingTripIds = useSelector((state) => state.trips.pendingIds);
 
     // Only trips whose destination still exists can open the weather screen.
     const tripsToShow = upcomingTrips
@@ -58,7 +59,8 @@ export default function HomeScreen({ navigation }) {
         return (
             <ScrollView horizontal showsHorizontalScrollIndicator={false}>
                 {featuredDestinations.map((destination) => (
-                    <LocationCard key={destination.id} destination={destination} onPress={() => openWeather(destination)} />
+                    <LocationCard key={destination.id} destination={destination}
+                    onPress={() => openWeather(destination)} />
                 ))}
             </ScrollView>
         );
@@ -80,7 +82,10 @@ export default function HomeScreen({ navigation }) {
         }
 
         return tripsToShow.map((trip) => (
-            <TripCard key={trip.id} trip={trip} onPress={() => openWeather(trip.destination)} />
+            <TripCard key={trip.id} trip={trip}
+                isPending={pendingTripIds.includes(trip.id)}
+                onViewWeather={() => openWeather(trip.destination)}
+                onEdit={() => navigation.navigate("TripForm", { tripId: trip.id })} />
         ));
     }
 
@@ -97,6 +102,7 @@ export default function HomeScreen({ navigation }) {
                 <TouchableOpacity activeOpacity={0.6}
                     onPress={() => navigation.navigate("Explore")}
                     style={styles.button}>
+                    
                     <Text style={styles.buttonText}>Explore Locations</Text>
                 </TouchableOpacity>
 

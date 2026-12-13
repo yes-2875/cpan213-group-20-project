@@ -18,10 +18,15 @@ import { fetchTrips, deleteTrip } from "../redux/slices/tripsSlice";
 import { selectTripsWithDestinations } from "../redux/selectors";
 import { getWeatherParams } from "../utils/destinationUtils";
 
-export default function MyTripsScreen({ navigation }) {
+export default function MyTripsScreen({ navigation, route }) {
     const dispatch = useDispatch();
-    const [selectedTab, setSelectedTab] = useState("Upcoming");
     const [isRefreshing, setIsRefreshing] = useState(false);
+
+    // The selected tab is kept in the route params (not local state) so the
+    // trip form can switch it after saving, e.g. to "Past" when a trip with
+    // past dates is added. See TripFormScreen.
+    const selectedTab = route.params?.tab === "Past" ? "Past" : "Upcoming";
+    const setSelectedTab = (tab) => navigation.setParams({ tab });
 
     const trips = useSelector(selectTripsWithDestinations);
     const tripsStatus = useSelector((state) => state.trips.status);
@@ -78,11 +83,14 @@ export default function MyTripsScreen({ navigation }) {
         );
     };
 
+    // `sourceRouteKey` tells the form which screen to send the saved trip's
+    // tab back to.
     const handleAddTrip = () => {
-        Alert.alert(
-            "Plan a Trip",
-            "The trip creation feature will be added soon!"
-        );
+        navigation.navigate("TripForm", { sourceRouteKey: route.key });
+    };
+
+    const handleEditTrip = (trip) => {
+        navigation.navigate("TripForm", { tripId: trip.id, sourceRouteKey: route.key });
     };
 
     function renderTrips() {
@@ -94,24 +102,19 @@ export default function MyTripsScreen({ navigation }) {
         }
         if (filteredTrips.length === 0) {
             return (
-                <StatusMessage type="empty" message={
-                    selectedTab === "Upcoming"
+                <StatusMessage type="empty"
+                    message={ selectedTab === "Upcoming"
                         ? "No upcoming trips. Your next camping adventure will appear here."
-                        : "No past trips yet."
-                } />
+                        : "No past trips yet." } />
             );
         }
 
         return filteredTrips.map((trip) => (
-            <TripCard
-                key={trip.id}
-                trip={trip}
-                isPending={pendingIds.includes(trip.id)}
-                onDelete={() => handleDeleteTrip(trip)}
-                onPress={
-                    trip.status === "Upcoming" ?
-                    () => navigation.navigate( "Weather", getWeatherParams(trip.destination))
-                    : undefined
+            <TripCard key={trip.id} trip={trip} isPending={pendingIds.includes(trip.id)}
+                onEdit={() => handleEditTrip(trip)} onDelete={() => handleDeleteTrip(trip)}
+                onViewWeather={
+                    trip.status === "Upcoming"
+                    ? () => navigation.navigate( "Weather", getWeatherParams(trip.destination) ) : undefined
                 }
             />
         ));
@@ -122,57 +125,31 @@ export default function MyTripsScreen({ navigation }) {
             style={styles.container}
             contentContainerStyle={styles.content}
             refreshControl={
-                <RefreshControl
-                    refreshing={isRefreshing}
-                    onRefresh={handleRefresh}
-                    colors={["#285943"]}
-                    tintColor="#285943"
-                />
-            }
-        >
-            <Header
-                title="My Trips"
-                subtitle="All your camping adventures in one place."
-            />
+                <RefreshControl refreshing={isRefreshing} onRefresh={handleRefresh}
+                colors={["#285943"]} tintColor="#285943" />
+            }>
+            <Header title="My Trips" subtitle="All your camping adventures in one place." />
 
             <Text style={styles.totalText}>
                 Total trips: {trips.length}
             </Text>
 
             <View style={styles.tabs}>
-                <Pressable
-                    onPress={() => setSelectedTab("Upcoming")}
-                    style={styles.tab}
-                >
-                    <Text
-                        style={[
-                            styles.tabText,
-                            selectedTab === "Upcoming" && styles.activeTab,
-                        ]}
-                    >
+                <Pressable onPress={() => setSelectedTab("Upcoming")} style={styles.tab}>
+                    <Text style={[ styles.tabText, selectedTab === "Upcoming" && styles.activeTab ]}>
                         Upcoming
                     </Text>
                 </Pressable>
 
-                <Pressable
-                    onPress={() => setSelectedTab("Past")}
-                    style={styles.tab}
-                >
-                    <Text
-                        style={[
-                            styles.tabText,
-                            selectedTab === "Past" && styles.activeTab,
-                        ]}
-                    >
+                <Pressable onPress={() => setSelectedTab("Past")} style={styles.tab}>
+                    <Text style={[ styles.tabText, selectedTab === "Past" && styles.activeTab ]}>
                         Past trips
                     </Text>
                 </Pressable>
             </View>
 
             <Text style={styles.sectionTitle}>
-                {selectedTab === "Upcoming"
-                    ? "Your next adventures"
-                    : "Your previous adventures"}
+                {selectedTab === "Upcoming" ? "Your next adventures" : "Your previous adventures"}
             </Text>
 
             <Text style={styles.tripCount}>
@@ -181,10 +158,7 @@ export default function MyTripsScreen({ navigation }) {
 
             {renderTrips()}
 
-            <Pressable
-                style={styles.addButton}
-                onPress={handleAddTrip}
-            >
+            <Pressable style={styles.addButton} onPress={handleAddTrip} >
                 <Text style={styles.addButtonText}>
                     + Plan a Trip
                 </Text>

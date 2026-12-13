@@ -11,6 +11,7 @@ import { fetchPackingItems } from "../redux/slices/packingSlice";
 
 import HomeScreen from "../screens/HomeScreen";
 import ExploreScreen from "../screens/ExploreScreen";
+import TripFormScreen from "../screens/TripFormScreen";
 import WeatherScreen from "../screens/WeatherScreen";
 import PackingScreen from "../screens/PackingScreen";
 import MyTripsScreen from "../screens/MyTripsScreen";
@@ -75,6 +76,18 @@ export default function AppNavigator() {
             headerStyle: { backgroundColor: "#285943" },
             headerTintColor: "#FFFFFF",
           }}
+        />
+
+        {/* One screen for both adding and editing: it's in edit mode when
+            it receives a tripId param. */}
+        <Stack.Screen
+          name="TripForm"
+          component={TripFormScreen}
+          options={({ route }) => ({
+            title: route.params?.tripId ? "Edit Trip" : "Plan a Trip",
+            headerStyle: { backgroundColor: "#285943" },
+            headerTintColor: "#FFFFFF",
+          })}
         />
       </Stack.Navigator>
     </NavigationContainer>
