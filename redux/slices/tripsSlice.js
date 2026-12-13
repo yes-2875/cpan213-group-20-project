@@ -45,6 +45,7 @@ export const addTrip = createAsyncThunk(
                 destinationId: trip.destinationId,
                 startDate: trip.startDate,
                 endDate: trip.endDate,
+                createdAt: Date.now(),
             });
         } catch (error) {
             return rejectWithValue(error.message);
@@ -73,7 +74,7 @@ export const updateTrip = createAsyncThunk(
             return rejectWithValue(validationError);
         }
 
-        const cleanChanges = { ...changes };
+        const cleanChanges = { ...changes, updatedAt: Date.now() };
         if (typeof cleanChanges.title === "string") {
             cleanChanges.title = cleanChanges.title.trim();
         }
