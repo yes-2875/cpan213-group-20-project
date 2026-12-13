@@ -8,12 +8,14 @@ CampMate is a mobile app for Android and iOS, built with React Native and Expo, 
 
 ## Application Features
 
-- **Home dashboard:** Shows a welcome message, featured camping destinations and the user's next upcoming trips, with shortcuts to the other sections.
+- **Home dashboard:** Shows a welcome message, featured camping destinations and the user's next upcoming trips, with shortcuts to the other sections. Each upcoming trip has links to check its weather and to edit it.
 - **Explore destinations:** Lets users browse and search camping locations by name or province. Each destination shows its live current temperature and conditions.
 - **Weather details:** Shows current conditions for the selected destination (temperature, feels-like, wind, humidity and precipitation) and a 7-day forecast with highs and lows, chance of rain, precipitation and wind. It includes loading, error/retry and empty states, and you can pull down to refresh.
-- **Packing checklist:** Lets users add camping equipment by category, mark items as packed and remove items they no longer need.
-- **My Trips:** Shows upcoming and past camping trips, worked out automatically from each trip's dates. Tapping an upcoming trip opens the weather forecast for its destination.
-- **Navigation:** Uses a bottom tab navigator (Home, Explore, Packing, My Trips) nested inside a stack navigator for the Weather Details screen, which receives the selected destination as route parameters.
+- **Packing checklist:** Lets users add camping equipment by category, mark items as packed and remove items they no longer need. The checklist is saved in Firebase Cloud Firestore.
+- **My Trips:** Shows upcoming and past camping trips, worked out automatically from each trip's dates. Each trip card has a "Check weather" link (upcoming trips), an Edit button and a Delete button (with confirmation).
+- **Plan and edit trips:** One form screen handles both adding and editing a trip: title, destination and start/end dates chosen with the native date picker. Each field is validated before saving (required fields, maximum title length, valid destination, end date not before start date), and leaving with unsaved changes asks for confirmation. Trips with past dates can be added and appear under Past trips.
+- **Data and state:** Destinations (read-only), trips and packing items are stored in Firebase Cloud Firestore and managed with Redux Toolkit, using async thunks for loading, adding, updating and deleting data. Every screen shows loading, error (with retry) and empty states.
+- **Navigation:** Uses a bottom tab navigator (Home, Explore, Packing, My Trips) nested inside a stack navigator, which also holds the Weather Details screen and the Plan/Edit Trip screen. Both receive their data as route parameters.
 
 
 ## Setup Instructions
@@ -60,7 +62,7 @@ Open-Meteo is free for non-commercial use and needs no API key or account.
 
 ### Camping Destination and Trip Data
 
-Destination details (name, province, description, coordinates and category) are in `data/destinations.js`. Sample trips are in `data/trips.js`. Each trip refers to its destination by `id`, so all screens show the same location data. This local data will be moved to Firebase Cloud Firestore in Milestone 2.
+Destinations, trips and packing items are stored in Firebase Cloud Firestore, in the `destinations`, `trips` and `packingItems` collections. Destinations are read-only in the app. Each trip refers to its destination by `destinationId`, so all screens show the same location data. Trip dates are stored as `"YYYY-MM-DD"` strings. `data/seed.js` can be used to fill the collections with sample data.
 
 ## Required Configuration
 
@@ -70,4 +72,4 @@ No configuration is needed. Open-Meteo needs no API key, and the app only needs 
 
 ## Technologies
 
-React Native, JavaScript, Expo, React Navigation (native stack and bottom tabs), Open-Meteo API, Firebase Cloud Firestore (planned), and Redux Toolkit / React Redux (planned).
+React Native, JavaScript, Expo, React Navigation (native stack and bottom tabs), Expo UI (`@expo/ui` date picker), Open-Meteo API, Firebase Cloud Firestore, and Redux Toolkit / React Redux.
